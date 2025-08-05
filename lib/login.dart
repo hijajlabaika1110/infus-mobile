@@ -33,6 +33,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       final response = await http.post(
+        // Uri.parse('http://127.0.0.1:8000/api/login'),
         Uri.parse('http://10.0.2.2:8000/api/login'),
         headers: {
           'Content-Type': 'application/json',
@@ -46,9 +47,11 @@ class _LoginPageState extends State<LoginPage> {
       if (response.statusCode == 200 && data['status'] == 'success') {
         // Login sukses
         final token = data['token'];
+        final id = data['user']['id'];
 
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('token', token);
+        await prefs.setInt('id', id);
 
         Navigator.pushReplacement(
           context,

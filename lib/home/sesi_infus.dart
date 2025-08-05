@@ -18,6 +18,7 @@ class _SesiInfusState extends State<SesiInfus> {
   final TextEditingController _jenisInfusController = TextEditingController();
   final TextEditingController _volumeAwalController = TextEditingController();
   final TextEditingController _dosisController = TextEditingController();
+  final TextEditingController _catatanController = TextEditingController();
   DateTime? _waktuMulai;
   DateTime? _waktuSelesai;
   String? _status;
@@ -33,6 +34,7 @@ class _SesiInfusState extends State<SesiInfus> {
     _jenisInfusController.dispose();
     _volumeAwalController.dispose();
     _dosisController.dispose();
+    _catatanController.dispose();
     super.dispose();
   }
 
@@ -53,6 +55,7 @@ class _SesiInfusState extends State<SesiInfus> {
       final token = prefs.getString('token');
 
       final response = await http.get(
+        // Uri.parse('http://127.0.0.1:8000/api/data-pasien?search=$query'),
         Uri.parse('http://10.0.2.2:8000/api/data-pasien?search=$query'),
         headers: {
           'Authorization': 'Bearer $token',
@@ -101,6 +104,7 @@ class _SesiInfusState extends State<SesiInfus> {
       _jenisInfusController.clear();
       _volumeAwalController.clear();
       _dosisController.clear();
+      _catatanController.clear();
       _waktuMulai = null;
       _searchResults = [];
       _isSearching = false;
@@ -141,6 +145,139 @@ class _SesiInfusState extends State<SesiInfus> {
           _waktuSelesai = selectedDateTime;
         }
       });
+    }
+  }
+
+  void resetForm() {
+    _formKey.currentState?.reset();
+    _searchController.clear();
+    _noRmController.clear();
+    _jenisInfusController.clear();
+    _volumeAwalController.clear();
+    _dosisController.clear();
+    _catatanController.clear();
+    _waktuMulai = null;
+    _searchResults = [];
+    _isSearching = false;
+    _selectedPatient = null;
+  }
+
+  void showResponseDialog(
+    BuildContext context,
+    bool isSuccess,
+    String message,
+  ) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isSuccess ? Icons.check_circle : Icons.cancel,
+                  color: isSuccess ? Colors.green : Colors.red,
+                  size: 80,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isSuccess ? 'Success' : 'Failed',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(message, textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isSuccess
+                        ? Colors.blueAccent
+                        : Colors.redAccent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop(); // Tutup dialog
+                    if (isSuccess) {
+                      resetForm(); // Reset form hanya kalau berhasil
+                    }
+                  },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 24.0,
+                      vertical: 12,
+                    ),
+                    child: Text('Okay', style: TextStyle(color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> simpanDataSesiInfus() async {
+    final url = Uri.parse('http://10.0.2.2:8000/api/sesi-infus');
+    // final url = Uri.parse('http://127.0.0.1:8000/api/sesi-infus');
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('token');
+    final perawatId = prefs.getInt('id');
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'patient_id': _selectedPatient['id'],
+          'perawat_id': perawatId,
+          'waktu_pasang': _waktuMulai?.toIso8601String(),
+          'jenis_infus': _jenisInfusController.text,
+          'volume_awal': int.tryParse(_volumeAwalController.text),
+          'target_tpm': int.tryParse(_dosisController.text),
+          'catatan': _catatanController.text.isEmpty
+              ? null
+              : _catatanController.text,
+        }),
+      );
+
+      if (response.statusCode == 201) {
+        final responseData = jsonDecode(response.body);
+        showResponseDialog(
+          context,
+          true,
+          responseData['message'] ?? 'Data sesi infus berhasil disimpan!',
+        );
+      } else {
+        final errorData = jsonDecode(response.body);
+        showResponseDialog(
+          context,
+          false,
+          errorData['message'] ?? 'Gagal menyimpan data.',
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -369,7 +506,7 @@ class _SesiInfusState extends State<SesiInfus> {
                 TextFormField(
                   controller: _dosisController,
                   decoration: InputDecoration(
-                    labelText: 'Dosis (ml/jam)',
+                    labelText: 'Dosis (ml/menit)',
                     prefixIcon: const Icon(
                       Icons.speed,
                       color: Colors.blueAccent,
@@ -428,6 +565,23 @@ class _SesiInfusState extends State<SesiInfus> {
                   ),
                 ),
 
+                const SizedBox(height: 16),
+
+                TextFormField(
+                  controller: _catatanController,
+                  decoration: InputDecoration(
+                    labelText: 'Catatan',
+                    prefixIcon: const Icon(
+                      Icons.note_alt,
+                      color: Colors.blueAccent,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  maxLines: 3,
+                ),
+
                 const SizedBox(height: 24),
 
                 // Tombol Simpan
@@ -435,12 +589,7 @@ class _SesiInfusState extends State<SesiInfus> {
                   onPressed: () {
                     if (_formKey.currentState!.validate() &&
                         _selectedPatient != null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Data sesi infus berhasil disimpan'),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
+                      simpanDataSesiInfus();
                     } else if (_selectedPatient == null) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -450,6 +599,7 @@ class _SesiInfusState extends State<SesiInfus> {
                       );
                     }
                   },
+
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blueAccent,
                     padding: const EdgeInsets.symmetric(vertical: 16),

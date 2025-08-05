@@ -68,14 +68,14 @@ class _HomePageState extends State<HomePage> {
             ), // Added safety check
       floatingActionButton: FloatingActionButton(
         onPressed: _scanCamera,
-        backgroundColor: Colors.lightBlueAccent,
+        backgroundColor: Colors.blue,
         shape: const CircleBorder(),
         elevation: 8,
         child: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 30),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(
-        color: Colors.lightBlue[400],
+        color: Colors.blue,
         shape: const CircularNotchedRectangle(),
         notchMargin: 8.0,
         elevation: 8,
@@ -137,15 +137,15 @@ class _HomePageState extends State<HomePage> {
                 Icon(
                   icon,
                   color: _selectedIndex == pageIndex
-                      ? const Color.fromARGB(255, 34, 71, 233)
-                      : Colors.white,
+                      ? Colors.white
+                      : Colors.white.withOpacity(0.7),
                 ),
                 Text(
                   label,
                   style: TextStyle(
                     color: _selectedIndex == pageIndex
-                        ? const Color.fromARGB(255, 34, 71, 233)
-                        : Colors.white,
+                        ? Colors.white
+                        : Colors.white.withOpacity(0.7),
                     fontSize: 12,
                   ),
                 ),
